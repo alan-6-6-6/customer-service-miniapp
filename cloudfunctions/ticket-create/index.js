@@ -17,29 +17,51 @@ function nextTicketId() {
   return `T${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}${rand}`
 }
 
-exports.main = async (event, context) => {
-  const wxContext = cloud.getWXContext()
-  const openid = wxContext.OPENID
+exports.main = async (event) => {
+  const openid = cloud.getWXContext().OPENID
 
-  const { title, category, priority, description, contact } = event
+  const title = (event.title || '').trim()
+  const description = (event.description || '').trim()
+  const category = event.category || '其他'
+  const priority = event.priority || 'medium'
+  const contact = event.contact || ''
 
   // 参数校验
-  if (!title || !title.trim()) {
-    return { code: 400, error: '标题不能为空' }
-  }
-  if (!description || !description.trim()) {
-    return { code: 400, error: '描述不能为空' }
+  if (!title)    return { code: 400, error: '标题不能为空' }
+  if (!description) return { code: 400, error: '描述不能为空' }
+
+  // ===== 后端幂等检查 =====
+  // 同一用户 + 相同标题 + 相同描述 + pending 状态 → 视为重复提交
+  // 不加时间窗口，更严格：先取消旧工单（status→closed）才能提新的
+  try {
+    const dupRes = await db.collection(COLL).where({
+      userId: openid,
+      title,
+      description,
+      status: 'pending'
+    }).get()
+    if (dupRes.data && dupRes.data.length > 0) {
+      console.warn('[ticket-create] 幂等拦截: openid=%s title=%s', openid, title)
+      return {
+        code: 409,
+        error: '您有相同的工单正在处理中，请勿重复提交',
+        duplicateId: dupRes.data[0].id
+      }
+    }
+  } catch (e) {
+    // 幂等检查失败不阻断提交（保守降级，避免因临时网络问题导致无法提交）
+    console.warn('[ticket-create] 幂等检查跳过:', e.errMsg || e.message)
   }
 
   const now = nowString()
   const ticket = {
     id: nextTicketId(),
-    title: title.trim(),
-    category: category || '其他',
-    priority: priority || 'medium',
+    title,
+    category,
+    priority,
     status: 'pending',
-    description: description.trim(),
-    contact: contact || '',
+    description,
+    contact,
     userId: openid,
     createdAt: now,
     updatedAt: now

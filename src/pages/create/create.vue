@@ -60,7 +60,11 @@
 
 		<!-- 提交按钮 -->
 		<view class="submit-bar">
-			<view class="submit-btn" :class="{ disabled: !canSubmit }" @tap="submit">提交工单</view>
+			<view
+				class="submit-btn"
+				:class="{ disabled: !canSubmit || submitting }"
+				@tap="submit"
+			>{{ submitting ? '提交中...' : '提交工单' }}</view>
 			<view class="submit-hint">提交后可在「我的工单」中查看处理进度</view>
 		</view>
 	</view>
@@ -84,7 +88,8 @@
 					priority: 'medium',
 					description: '',
 					contact: ''
-				}
+				},
+				submitting: false
 			}
 		},
 		computed: {
@@ -94,11 +99,15 @@
 		},
 		methods: {
 			async submit() {
+				if (this.submitting) return   // ① 前端锁：防双击 / 网络重试
 				if (!this.canSubmit) {
 					uni.showToast({ title: '请填写必填项', icon: 'none' })
 					return
 				}
+
+				this.submitting = true
 				uni.showLoading({ title: '提交中...', mask: true })
+
 				let ticket
 				try {
 					ticket = await api.createTicket({
@@ -110,16 +119,36 @@
 					})
 				} catch (e) {
 					uni.hideLoading()
+					this.submitting = false  // 失败解锁
 					console.error('[submit] createTicket 失败:', e)
-					uni.showModal({
-						title: '提交失败',
-						content: '云开发连接不可用，请在微信开发者工具中开启云开发并绑定正确的云环境。\n\n错误信息：' + (e.message || String(e)),
-						showCancel: false,
-						confirmText: '知道了'
-					})
+
+					// ② 区分后端幂等拦截 (code=409) 和其他错误
+					if (e.code === 409) {
+						// 用户已有相同 pending 工单，引导去查看或取消旧的
+						uni.showModal({
+							title: '请勿重复提交',
+							content: e.duplicateId
+								? `您已有相同工单（${e.duplicateId}）正在处理中。\n\n如需重新提交，请先在工单列表中取消旧工单。`
+								: e.message,
+							confirmText: '查看工单',
+							cancelText: '知道了',
+							success: res => {
+								if (res.confirm) uni.switchTab({ url: '/pages/tickets/tickets' })
+							}
+						})
+					} else {
+						uni.showModal({
+							title: '提交失败',
+							content: (e.message || String(e)),
+							showCancel: false,
+							confirmText: '知道了'
+						})
+					}
 					return
 				}
+
 				uni.hideLoading()
+				this.submitting = false  // 成功解锁
 				uni.showModal({
 					title: '提交成功',
 					content: `工单号：${ticket.id}\n预计 2 小时内响应`,
