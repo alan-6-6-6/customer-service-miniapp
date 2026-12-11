@@ -4,6 +4,19 @@ cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV })
 const db = cloud.database()
 const COLL = 'cs_tickets'
 
+// === 日志脱敏工具 ===
+// openid 是微信匿名用户标识符（PIPL 下不属于敏感个人信息），
+// 但 CloudBase 日志长期留存且跨云函数串联，脱敏可避免日志中完整暴露。
+// 取前 6 位 + *** 足够区分用户，不泄露完整标识。
+function redactOpenid(openid) {
+  if (!openid) return 'unknown'
+  return openid.slice(0, 6) + '***'
+}
+function truncate(str, n) {
+  if (!str) return ''
+  return str.length > n ? str.slice(0, n) + '...' : str
+}
+
 function nowString() {
   const d = new Date()
   const pad = n => String(n).padStart(2, '0')
@@ -44,7 +57,8 @@ exports.main = async (event) => {
       status: 'pending'
     }).get()
     if (dupRes.data && dupRes.data.length > 0) {
-      console.warn('[ticket-create] 幂等拦截: openid=%s title=%s', openid, title)
+      // 安全审计日志：保留可追溯但脱敏
+      console.warn('[ticket-create] 幂等拦截: openid=%s title=%s', redactOpenid(openid), truncate(title, 15))
       return {
         code: 409,
         error: '您有相同的工单正在处理中，请勿重复提交',
@@ -64,7 +78,7 @@ exports.main = async (event) => {
     status: 'pending',
     description,
     contact,
-    images,   // v2 新增：CloudBase fileID 数组
+    images,
     userId: openid,
     createdAt: now,
     updatedAt: now
@@ -73,10 +87,11 @@ exports.main = async (event) => {
   try {
     const addRes = await db.collection(COLL).add({ data: ticket })
     ticket._id = addRes._id
-    console.log('[ticket-create] ✅ openid=%s id=%s images=%d', openid, ticket.id, images.length)
+    console.log('[ticket-create] ✅ openid=%s id=%s images=%d', redactOpenid(openid), ticket.id, images.length)
     return { code: 0, data: ticket }
   } catch (e) {
-    console.error('[ticket-create] error:', e)
+    // 只打错误类型，不打完整 error 对象（避免 event 上下文泄露）
+    console.error('[ticket-create] error:', e.errMsg || e.message || 'unknown')
     return { code: 500, error: e.errMsg || e.message || 'unknown' }
   }
 }
