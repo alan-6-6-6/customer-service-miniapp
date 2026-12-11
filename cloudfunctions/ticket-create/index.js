@@ -26,13 +26,16 @@ exports.main = async (event) => {
   const priority = event.priority || 'medium'
   const contact = event.contact || ''
 
+  // 图片数组：前端已上传到云存储，这里只存 fileID
+  let images = event.images || []
+  if (!Array.isArray(images)) images = []
+  if (images.length > 6) images = images.slice(0, 6)  // 后端兜底上限
+
   // 参数校验
   if (!title)    return { code: 400, error: '标题不能为空' }
   if (!description) return { code: 400, error: '描述不能为空' }
 
   // ===== 后端幂等检查 =====
-  // 同一用户 + 相同标题 + 相同描述 + pending 状态 → 视为重复提交
-  // 不加时间窗口，更严格：先取消旧工单（status→closed）才能提新的
   try {
     const dupRes = await db.collection(COLL).where({
       userId: openid,
@@ -49,7 +52,6 @@ exports.main = async (event) => {
       }
     }
   } catch (e) {
-    // 幂等检查失败不阻断提交（保守降级，避免因临时网络问题导致无法提交）
     console.warn('[ticket-create] 幂等检查跳过:', e.errMsg || e.message)
   }
 
@@ -62,6 +64,7 @@ exports.main = async (event) => {
     status: 'pending',
     description,
     contact,
+    images,   // v2 新增：CloudBase fileID 数组
     userId: openid,
     createdAt: now,
     updatedAt: now
@@ -70,7 +73,7 @@ exports.main = async (event) => {
   try {
     const addRes = await db.collection(COLL).add({ data: ticket })
     ticket._id = addRes._id
-    console.log('[ticket-create] ✅ openid=%s id=%s', openid, ticket.id)
+    console.log('[ticket-create] ✅ openid=%s id=%s images=%d', openid, ticket.id, images.length)
     return { code: 0, data: ticket }
   } catch (e) {
     console.error('[ticket-create] error:', e)

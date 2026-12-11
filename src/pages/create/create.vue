@@ -51,6 +51,30 @@
 				<view class="char-count">{{ form.description.length }}/500</view>
 			</view>
 
+			<!-- 图片上传 -->
+			<view class="form-item">
+				<view class="form-label">上传凭证（最多 6 张）</view>
+				<view class="image-grid">
+					<!-- 已上传的图片 -->
+					<view v-for="(img, idx) in images" :key="idx" class="image-cell">
+						<image class="image-thumb" :src="img.localPath" mode="aspectFill" @tap="previewImage(idx)" />
+						<view class="image-remove" @tap="removeImage(idx)">×</view>
+						<view v-if="img.uploading" class="image-mask">
+							<text class="image-loading">上传中...</text>
+						</view>
+						<view v-else-if="img.error" class="image-mask error">
+							<text class="image-loading">上传失败</text>
+						</view>
+					</view>
+					<!-- 添加按钮 -->
+					<view v-if="images.length < 6" class="image-add" @tap="chooseImage">
+						<text class="add-icon">+</text>
+						<text class="add-text">添加图片</text>
+					</view>
+				</view>
+				<view class="form-hint">支持问题截图、异常提示等，帮助客服更快定位</view>
+			</view>
+
 			<!-- 联系方式 -->
 			<view class="form-item">
 				<view class="form-label">联系电话</view>
@@ -62,9 +86,9 @@
 		<view class="submit-bar">
 			<view
 				class="submit-btn"
-				:class="{ disabled: !canSubmit || submitting }"
+				:class="{ disabled: !canSubmit || submitting || hasUploading }"
 				@tap="submit"
-			>{{ submitting ? '提交中...' : '提交工单' }}</view>
+			>{{ submitting ? '提交中...' : (hasUploading ? '图片上传中' : '提交工单') }}</view>
 			<view class="submit-hint">提交后可在「我的工单」中查看处理进度</view>
 		</view>
 	</view>
@@ -89,17 +113,64 @@
 					description: '',
 					contact: ''
 				},
+				images: [],   // [{ localPath, fileID, uploading, error }]
 				submitting: false
 			}
 		},
 		computed: {
 			canSubmit() {
 				return this.form.title.trim() && this.form.category && this.form.description.trim()
+			},
+			hasUploading() {
+				return this.images.some(i => i.uploading)
+			},
+			hasUploadError() {
+				return this.images.some(i => i.error)
 			}
 		},
 		methods: {
+			chooseImage() {
+				const remaining = 6 - this.images.length
+				uni.chooseImage({
+					count: remaining,
+					sizeType: ['compressed'],
+					sourceType: ['album', 'camera'],
+					success: async res => {
+						for (const filePath of res.tempFilePaths) {
+							const idx = this.images.length
+							this.images.push({ localPath: filePath, fileID: '', uploading: true, error: false })
+							try {
+								const fileID = await api.uploadImage(filePath)
+								this.images[idx].fileID = fileID
+								this.images[idx].uploading = false
+							} catch (e) {
+								console.error('[upload] 失败:', e)
+								this.images[idx].uploading = false
+								this.images[idx].error = true
+								uni.showToast({ title: '图片上传失败', icon: 'none' })
+							}
+						}
+					}
+				})
+			},
+			removeImage(idx) {
+				this.images.splice(idx, 1)
+			},
+			previewImage(idx) {
+				// 用本地路径预览（因为上传完成前只有本地路径）
+				const urls = this.images.map(i => i.localPath)
+				uni.previewImage({ current: urls[idx], urls })
+			},
 			async submit() {
-				if (this.submitting) return   // ① 前端锁：防双击 / 网络重试
+				if (this.submitting) return
+				if (this.hasUploading) {
+					uni.showToast({ title: '图片上传中，请稍候', icon: 'none' })
+					return
+				}
+				if (this.hasUploadError) {
+					uni.showToast({ title: '请移除上传失败的图片', icon: 'none' })
+					return
+				}
 				if (!this.canSubmit) {
 					uni.showToast({ title: '请填写必填项', icon: 'none' })
 					return
@@ -108,6 +179,9 @@
 				this.submitting = true
 				uni.showLoading({ title: '提交中...', mask: true })
 
+				// 只传上传成功的 fileID
+				const fileIDs = this.images.filter(i => i.fileID).map(i => i.fileID)
+
 				let ticket
 				try {
 					ticket = await api.createTicket({
@@ -115,16 +189,15 @@
 						category: this.form.category,
 						priority: this.form.priority,
 						description: this.form.description,
-						contact: this.form.contact
+						contact: this.form.contact,
+						images: fileIDs
 					})
 				} catch (e) {
 					uni.hideLoading()
-					this.submitting = false  // 失败解锁
+					this.submitting = false
 					console.error('[submit] createTicket 失败:', e)
 
-					// ② 区分后端幂等拦截 (code=409) 和其他错误
 					if (e.code === 409) {
-						// 用户已有相同 pending 工单，引导去查看或取消旧的
 						uni.showModal({
 							title: '请勿重复提交',
 							content: e.duplicateId
@@ -139,7 +212,7 @@
 					} else {
 						uni.showModal({
 							title: '提交失败',
-							content: (e.message || String(e)),
+							content: e.message || String(e),
 							showCancel: false,
 							confirmText: '知道了'
 						})
@@ -148,7 +221,7 @@
 				}
 
 				uni.hideLoading()
-				this.submitting = false  // 成功解锁
+				this.submitting = false
 				uni.showModal({
 					title: '提交成功',
 					content: `工单号：${ticket.id}\n预计 2 小时内响应`,
@@ -165,6 +238,7 @@
 			},
 			resetForm() {
 				this.form = { title: '', category: '', priority: 'medium', description: '', contact: '' }
+				this.images = []
 			}
 		}
 	}
@@ -179,6 +253,7 @@
 
 	.form-label { font-size: 26rpx; color: #333; margin-bottom: 18rpx; display: flex; align-items: center; }
 	.required { color: #f56c6c; margin-right: 6rpx; }
+	.form-hint { font-size: 22rpx; color: #c0c4cc; margin-top: 12rpx; }
 
 	.form-input { width: 100%; font-size: 30rpx; color: #1a1a2e; height: 64rpx; }
 	.form-textarea { width: 100%; font-size: 28rpx; color: #1a1a2e; height: 240rpx; line-height: 1.6; }
@@ -200,6 +275,32 @@
 		&.low.active { background: #f0f9eb; color: #67C23A; border-color: #67C23A; .p-dot { background: #67C23A; } }
 		&.medium.active { background: #fdf6ec; color: #e6a23c; border-color: #e6a23c; .p-dot { background: #e6a23c; } }
 		&.high.active { background: #fef0f0; color: #f56c6c; border-color: #f56c6c; .p-dot { background: #f56c6c; } }
+	}
+
+	/* 图片上传区 */
+	.image-grid { display: flex; flex-wrap: wrap; gap: 16rpx; }
+	.image-cell {
+		position: relative; width: 160rpx; height: 160rpx; border-radius: 12rpx; overflow: hidden;
+		.image-thumb { width: 100%; height: 100%; display: block; }
+		.image-remove {
+			position: absolute; top: -4rpx; right: -4rpx;
+			width: 40rpx; height: 40rpx; border-radius: 50%;
+			background: rgba(0,0,0,0.6); color: #fff; font-size: 28rpx;
+			display: flex; align-items: center; justify-content: center;
+		}
+		.image-mask {
+			position: absolute; inset: 0; background: rgba(0,0,0,0.55);
+			display: flex; align-items: center; justify-content: center;
+			.image-loading { font-size: 22rpx; color: #fff; }
+			&.error { background: rgba(245,108,108,0.7); }
+		}
+	}
+	.image-add {
+		width: 160rpx; height: 160rpx; border-radius: 12rpx;
+		border: 2rpx dashed #dcdfe6; background: #fafbfc;
+		display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8rpx;
+		.add-icon { font-size: 48rpx; color: #c0c4cc; line-height: 1; }
+		.add-text { font-size: 22rpx; color: #c0c4cc; }
 	}
 
 	.submit-bar {
