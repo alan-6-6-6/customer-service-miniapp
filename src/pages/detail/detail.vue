@@ -105,7 +105,7 @@
 							console.error('[取消] 失败:', e.message)
 							uni.showModal({
 								title: '取消失败',
-								content: e.message || '云开发连接不可用，请在微信开发者工具开启云开发并绑定环境 tnt-2li3ywl4o',
+								content: e.message || '云开发连接不可用，请在微信开发者工具开启云开发并绑定正确的云环境',
 								showCancel: false,
 								confirmText: '知道了'
 							})

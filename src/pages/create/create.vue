@@ -113,7 +113,7 @@
 					console.error('[submit] createTicket 失败:', e)
 					uni.showModal({
 						title: '提交失败',
-						content: '云开发连接不可用，请在微信开发者工具中开启云开发并绑定环境 tnt-2li3ywl4o。\n\n错误信息：' + (e.message || String(e)),
+						content: '云开发连接不可用，请在微信开发者工具中开启云开发并绑定正确的云环境。\n\n错误信息：' + (e.message || String(e)),
 						showCancel: false,
 						confirmText: '知道了'
 					})
