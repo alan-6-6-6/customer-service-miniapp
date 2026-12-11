@@ -160,3 +160,13 @@ export function cancelTicket(id) {
   storageSet(KEY_TICKETS, list)
   return list[idx]
 }
+
+// Facade default export — 页面统一使用 import api from '@/utils/api.js'
+export default {
+  getMember,
+  getBanner,
+  listTickets,
+  getTicket,
+  createTicket,
+  cancelTicket
+}
