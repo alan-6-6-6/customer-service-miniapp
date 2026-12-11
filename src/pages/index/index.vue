@@ -114,9 +114,13 @@
 			}
 		},
 		onShow() {
+			// 同步常量
 			this.member = api.getMember()
 			this.banner = api.getBanner()
-			this.tickets = api.listTickets()
+			// CloudBase 异步
+			api.listTickets().then(list => {
+				this.tickets = list
+			})
 		},
 		methods: {
 			statusClass(status) {

@@ -93,12 +93,12 @@
 			}
 		},
 		methods: {
-			submit() {
+			async submit() {
 				if (!this.canSubmit) {
 					uni.showToast({ title: '请填写必填项', icon: 'none' })
 					return
 				}
-				const ticket = api.createTicket({
+				const ticket = await api.createTicket({
 					title: this.form.title,
 					category: this.form.category,
 					priority: this.form.priority,
