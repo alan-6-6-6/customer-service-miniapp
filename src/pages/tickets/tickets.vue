@@ -87,7 +87,9 @@
 			}
 		},
 		onShow() {
-			this.tickets = api.listTickets()
+			api.listTickets().then(list => {
+				this.tickets = list
+			})
 		},
 		methods: {
 			statusClass(status) {

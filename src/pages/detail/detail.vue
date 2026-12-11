@@ -69,9 +69,11 @@
 				ticket: null
 			}
 		},
-		onLoad(options) {
+		async onLoad(options) {
 			const id = options.id
-			if (id) this.ticket = api.getTicket(id)
+			if (id) {
+				this.ticket = await api.getTicket(id)
+			}
 		},
 		methods: {
 			statusLabel(status) {
