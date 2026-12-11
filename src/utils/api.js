@@ -41,7 +41,11 @@ async function call(name, data) {
     throw new Error(`[云函数 ${name}] 返回为空`)
   }
   if (result.code !== 0) {
-    throw new Error(result.error || `[云函数 ${name}] code=${result.code}`)
+    // 让 Error 对象带上 code，前端可以 catch 后 e.code === 409 区分幂等拦截等
+    const err = new Error(result.error || `[云函数 ${name}] code=${result.code}`)
+    err.code = result.code
+    if (result.duplicateId) err.duplicateId = result.duplicateId
+    throw err
   }
   return result.data
   // #endif
