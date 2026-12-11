@@ -36,9 +36,24 @@
 					<text class="info-value desc">{{ ticket.description }}</text>
 				</view>
 
+				<!-- 图片预览区（v2 新增） -->
+				<view v-if="ticket.images && ticket.images.length" class="info-row">
+					<text class="info-label">凭证图片（{{ ticket.images.length }} 张）</text>
+					<view class="image-grid">
+						<image
+							v-for="(fileID, idx) in ticket.images"
+							:key="idx"
+							class="image-thumb"
+							:src="fileID"
+							mode="aspectFill"
+							@tap="previewImage(idx)"
+						/>
+					</view>
+				</view>
+
 				<view class="info-row">
 					<text class="info-label">联系方式</text>
-					<text class="info-value">{{ ticket.contact }}</text>
+					<text class="info-value">{{ ticket.contact || '未填写' }}</text>
 				</view>
 
 				<view class="info-row">
@@ -88,6 +103,12 @@
 			priorityLabel(p) {
 				const map = { low: '一般', medium: '较急', high: '紧急' }
 				return map[p] || p
+			},
+			previewImage(idx) {
+				uni.previewImage({
+					current: this.ticket.images[idx],
+					urls: this.ticket.images
+				})
 			},
 			cancel() {
 				uni.showModal({
@@ -155,6 +176,13 @@
 	.chip.prio-low { background: #f0f9eb; color: #67C23A; }
 	.chip.prio-medium { background: #fdf6ec; color: #e6a23c; }
 	.chip.prio-high { background: #fef0f0; color: #f56c6c; }
+
+	/* 图片预览区（v2 新增） */
+	.image-grid { display: flex; flex-wrap: wrap; gap: 12rpx; margin-top: 8rpx; }
+	.image-thumb {
+		width: 160rpx; height: 160rpx; border-radius: 12rpx;
+		background: #f5f6fa;
+	}
 
 	.action-bar { padding: 48rpx 32rpx 0; }
 	.cancel-btn {
