@@ -136,8 +136,8 @@
 			csPlaceholder() {
 				uni.showToast({ title: '开发中', icon: 'none' })
 			},
-			comingSoon() {
-				uni.showToast({ title: '详情开发中', icon: 'none' })
+			openDetail(t) {
+				uni.navigateTo({ url: `/pages/detail/detail?id=${t.id}` })
 			}
 		}
 	}
