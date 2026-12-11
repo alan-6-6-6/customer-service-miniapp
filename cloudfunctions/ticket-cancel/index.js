@@ -4,6 +4,12 @@ cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV })
 const db = cloud.database()
 const COLL = 'cs_tickets'
 
+// openid 脱敏：前 6 位 + ***
+function redactOpenid(openid) {
+  if (!openid) return 'unknown'
+  return openid.slice(0, 6) + '***'
+}
+
 function nowString() {
   const d = new Date()
   const pad = n => String(n).padStart(2, '0')
@@ -28,7 +34,8 @@ exports.main = async (event) => {
     // 权限校验：只有创建者能取消
     // userId 字段不存在的旧工单（v1.5 历史/种子），任何人都不能取消
     if (doc.userId !== openid) {
-      console.warn('[ticket-cancel] 越权尝试: openid=%s ticketId=%s owner=%s', openid, id, doc.userId)
+      // 安全审计日志：越权尝试必须记录（可追溯），但脱敏 openid
+      console.warn('[ticket-cancel] 越权尝试: openid=%s ticketId=%s owner=%s', redactOpenid(openid), id, redactOpenid(doc.userId))
       return { code: 403, error: '无权操作此工单' }
     }
 
@@ -36,10 +43,10 @@ exports.main = async (event) => {
     await db.collection(COLL).doc(doc._id).update({
       data: { status: 'closed', updatedAt: now }
     })
-    console.log('[ticket-cancel] ✅ id=%s openid=%s', id, openid)
+    console.log('[ticket-cancel] ✅ id=%s openid=%s', id, redactOpenid(openid))
     return { code: 0, data: { ...doc, status: 'closed', updatedAt: now } }
   } catch (e) {
-    console.error('[ticket-cancel] error:', e)
+    console.error('[ticket-cancel] error:', e.errMsg || e.message || 'unknown')
     return { code: 500, error: e.errMsg || e.message || 'unknown' }
   }
 }
