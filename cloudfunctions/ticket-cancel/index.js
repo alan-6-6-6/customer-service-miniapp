@@ -16,16 +16,27 @@ exports.main = async (event) => {
     return { code: 400, error: '缺少 id 参数' }
   }
   try {
+    const openid = cloud.getWXContext().OPENID
+
+    // 先按 id 找到工单
     const findRes = await db.collection(COLL).where({ id }).get()
     if (!findRes.data || findRes.data.length === 0) {
       return { code: 404, error: `工单 ${id} 不存在` }
     }
     const doc = findRes.data[0]
+
+    // 权限校验：只有创建者能取消
+    // userId 字段不存在的旧工单（v1.5 历史/种子），任何人都不能取消
+    if (doc.userId !== openid) {
+      console.warn('[ticket-cancel] 越权尝试: openid=%s ticketId=%s owner=%s', openid, id, doc.userId)
+      return { code: 403, error: '无权操作此工单' }
+    }
+
     const now = nowString()
     await db.collection(COLL).doc(doc._id).update({
       data: { status: 'closed', updatedAt: now }
     })
-    console.log('[ticket-cancel] ✅ id=%s', id)
+    console.log('[ticket-cancel] ✅ id=%s openid=%s', id, openid)
     return { code: 0, data: { ...doc, status: 'closed', updatedAt: now } }
   } catch (e) {
     console.error('[ticket-cancel] error:', e)
