@@ -72,7 +72,12 @@
 		async onLoad(options) {
 			const id = options.id
 			if (id) {
-				this.ticket = await api.getTicket(id)
+				try {
+					this.ticket = await api.getTicket(id)
+				} catch (e) {
+					console.error('[详情] 加载失败:', e.message)
+					uni.showToast({ title: '加载失败', icon: 'none' })
+				}
 			}
 		},
 		methods: {
@@ -90,11 +95,21 @@
 					content: '确定要取消这条工单吗？取消后无法再恢复。',
 					confirmText: '确认取消',
 					confirmColor: '#f56c6c',
-					success: res => {
+					success: async res => {
 						if (!res.confirm) return
-						api.cancelTicket(this.ticket.id)
-						uni.showToast({ title: '已取消', icon: 'success' })
-						setTimeout(() => uni.navigateBack(), 800)
+						try {
+							await api.cancelTicket(this.ticket.id)
+							uni.showToast({ title: '已取消', icon: 'success' })
+							setTimeout(() => uni.navigateBack(), 800)
+						} catch (e) {
+							console.error('[取消] 失败:', e.message)
+							uni.showModal({
+								title: '取消失败',
+								content: e.message || '云开发连接不可用，请在微信开发者工具开启云开发并绑定环境 tnt-2li3ywl4o',
+								showCancel: false,
+								confirmText: '知道了'
+							})
+						}
 					}
 				})
 			},
