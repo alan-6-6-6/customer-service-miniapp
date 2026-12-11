@@ -1,17 +1,14 @@
 <script>
-	const CLOUD_ENV = 'tnt-2li3ywl4o'
-
 	export default {
 		onLaunch: function() {
 			console.log('App Launch')
 			// #ifdef MP-WEIXIN
 			if (typeof wx !== 'undefined' && wx.cloud) {
 				try {
-					wx.cloud.init({
-						env: CLOUD_ENV,
-						traceUser: true
-					})
-					console.log('[CloudBase] 初始化成功，环境:', CLOUD_ENV)
+					// 不传 env → 默认使用微信开发者工具/生产环境当前绑定的云开发环境
+					// 好处：换环境不用改代码，开发工具面板一键切换即可
+					wx.cloud.init({ traceUser: true })
+					console.log('[CloudBase] 初始化成功（使用当前绑定环境）')
 					// 触发 api.js 首次种子写入（验证连通性）
 					import('./utils/api.js').then(m => {
 						m.listTickets().then(list => {
