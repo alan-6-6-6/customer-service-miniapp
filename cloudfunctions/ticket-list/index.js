@@ -2,6 +2,7 @@ const cloud = require('wx-server-sdk')
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV })
 
 const db = cloud.database()
+const _ = db.command
 const COLL = 'cs_tickets'
 
 // v1.5 种子数据（首次云函数启动时种入，兜底）
@@ -41,7 +42,7 @@ const SEED_TICKETS = [
   }
 ]
 
-// 确保集合存在且有种子
+// 确保集合存在且有种子（种子不带 userId，视为"公共示例"）
 async function ensureSeeded() {
   try {
     const { total } = await db.collection(COLL).count()
@@ -49,10 +50,9 @@ async function ensureSeeded() {
       for (const t of SEED_TICKETS) {
         await db.collection(COLL).add({ data: t })
       }
-      console.log('[ticket-list] 种子数据已种入 cs_tickets')
+      console.log('[ticket-list] 种子数据已种入 cs_tickets（无 userId，视为公共示例）')
     }
   } catch (e) {
-    // 集合不存在时 db.collection(COLL).count() 会报错，静默处理
     console.warn('[ticket-list] 种子检查跳过:', e.errMsg || e.message)
   }
 }
@@ -60,7 +60,20 @@ async function ensureSeeded() {
 exports.main = async () => {
   try {
     await ensureSeeded()
+    const openid = cloud.getWXContext().OPENID
+
+    // 隔离策略：
+    //   ① userId === 当前 openid 的工单（自己创建的）
+    //   ② userId 字段不存在的工单（v1.5 历史数据 + 种子，兼容过渡）
+    // 注意：ticket-get / ticket-cancel 对 userId 不存在的工单是 403，
+    //       只有 list 让用户能"看到"它们，不能操作。
+    const where = _.or([
+      { userId: openid },
+      { userId: _.exists(false) }
+    ])
+
     const res = await db.collection(COLL)
+      .where(where)
       .orderBy('updatedAt', 'desc')
       .limit(100)
       .get()
