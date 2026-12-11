@@ -1,19 +1,13 @@
-// 数据访问层（Facade）—— v1.5 版
-// 页面 import 方式不变：import api from '@/utils/api.js'
-//
-// v1：内部用本地 storage（同步）
-// v1.5：内部用 CloudBase 数据库（异步 Promise）
-//
-// 对外接口签名不变（getMember/getBanner 仍同步返回常量，
-// listTickets/getTicket/createTicket/cancelTicket 现在返回 Promise）
+// 数据访问层（Facade）—— v1.5 bugfix 版
+// 关键修复：CloudBase 不可用 / 操作失败时必须 reject/throw，禁止吞异常
 
 // ==== CloudBase 集合名 ====
 const COLL_TICKETS = 'cs_tickets'
 
-// ==== 本地标记：避免每次启动都查 CloudBase ====
+// ==== 本地标记 ====
 const FLAG_SEEDED = 'cs_seeded_v1'
 
-// ==== 种子数据（首次 CloudBase 空时自动种入） ====
+// ==== 种子数据 ====
 const SEED_TICKETS = [
   {
     id: 'T20261210001',
@@ -64,18 +58,34 @@ const SEED_BANNER = {
   text: '客服在线时间 9:00 - 21:00，节假日照常值班'
 }
 
-// ==== 单例 db 引用（MP-WEIXIN 平台）====
+// ==== db 单例 ====
 let _db = null
+let _dbReady = false
+
 function getDb() {
   // #ifdef MP-WEIXIN
   if (!_db && typeof wx !== 'undefined' && wx.cloud) {
-    _db = wx.cloud.database()
+    try {
+      _db = wx.cloud.database()
+      _dbReady = true
+    } catch (e) {
+      console.error('[api.js] wx.cloud.database() 初始化失败:', e)
+    }
   }
   // #endif
   return _db
 }
 
-// ==== 首次运行种子 ====
+/** CloudBase 不可用时抛出明确错误（禁止静默） */
+function assertDb() {
+  const db = getDb()
+  if (!db) {
+    throw new Error('[CloudBase] 未初始化，请在微信开发者工具开启云开发并绑定到正确环境')
+  }
+  return db
+}
+
+// ==== 首次种子 ====
 async function ensureSeeded() {
   // #ifdef MP-WEIXIN
   try {
@@ -83,20 +93,19 @@ async function ensureSeeded() {
     if (flag) return
   } catch (e) {}
 
-  const db = getDb()
-  if (!db) return
-
+  const db = assertDb()
   try {
     const countRes = await db.collection(COLL_TICKETS).count()
     if (countRes.total === 0) {
       for (const t of SEED_TICKETS) {
         await db.collection(COLL_TICKETS).add({ data: t })
       }
-      console.log('[api.js] CloudBase 种子数据已种入 cs_tickets')
+      console.log('[api.js] ✅ CloudBase 种子数据已种入 cs_tickets')
     }
     try { wx.setStorageSync(FLAG_SEEDED, true) } catch (e) {}
   } catch (e) {
-    console.warn('[api.js] 种子初始化失败（可能集合不存在或权限问题）:', e)
+    console.error('[api.js] ❌ 种子初始化失败:', e)
+    // 不 throw 种子失败，但暴露警告
   }
   // #endif
 }
@@ -117,51 +126,38 @@ function nextTicketId() {
 
 // ==== 对外接口 ====
 
-/** 会员信息 — 同步常量（v1.5 仍写死） */
 export function getMember() {
   return SEED_MEMBER
 }
 
-/** 公告 Banner — 同步常量（v1.5 仍写死） */
 export function getBanner() {
   return SEED_BANNER
 }
 
-/** 工单列表 — Promise，按 updatedAt 倒序（最多 100 条） */
+/** 工单列表 — 失败时 throw */
 export async function listTickets() {
   await ensureSeeded()
-  const db = getDb()
-  if (!db) return []
-  try {
-    const res = await db.collection(COLL_TICKETS)
-      .orderBy('updatedAt', 'desc')
-      .limit(100)
-      .get()
-    return res.data || []
-  } catch (e) {
-    console.warn('[api.js] listTickets 失败:', e)
-    return []
-  }
+  const db = assertDb()
+  const res = await db.collection(COLL_TICKETS)
+    .orderBy('updatedAt', 'desc')
+    .limit(100)
+    .get()
+  return res.data || []
 }
 
-/** 单个工单 — Promise */
+/** 单个工单 — 失败时 throw */
 export async function getTicket(id) {
   await ensureSeeded()
-  const db = getDb()
-  if (!db) return null
-  try {
-    const res = await db.collection(COLL_TICKETS).where({ id }).get()
-    return res.data && res.data[0] ? res.data[0] : null
-  } catch (e) {
-    console.warn('[api.js] getTicket 失败:', e)
-    return null
-  }
+  const db = assertDb()
+  const res = await db.collection(COLL_TICKETS).where({ id }).get()
+  return res.data && res.data[0] ? res.data[0] : null
 }
 
-/** 创建工单 — Promise，自动生成 id / createdAt / updatedAt / status=pending */
+/** 创建工单 — 写入失败必须 throw，不允许假成功 */
 export async function createTicket(data) {
   await ensureSeeded()
-  const db = getDb()
+  const db = assertDb()
+
   const now = nowString()
   const ticket = {
     id: nextTicketId(),
@@ -174,38 +170,34 @@ export async function createTicket(data) {
     createdAt: now,
     updatedAt: now
   }
-  if (db) {
-    try {
-      await db.collection(COLL_TICKETS).add({ data: ticket })
-    } catch (e) {
-      console.warn('[api.js] createTicket 写入失败:', e)
-    }
-  }
+
+  // 写入 CloudBase —— 失败会 throw，让前端 catch
+  const addRes = await db.collection(COLL_TICKETS).add({ data: ticket })
+  console.log('[api.js] ✅ 创建工单成功，_id:', addRes._id)
+
+  // 把 _id 也挂到返回对象（前端可能需要）
+  ticket._id = addRes._id
   return ticket
 }
 
-/** 取消工单 — Promise，status → closed + 更新 updatedAt */
+/** 取消工单 — 失败时 throw */
 export async function cancelTicket(id) {
   await ensureSeeded()
-  const db = getDb()
+  const db = assertDb()
   const now = nowString()
-  if (!db) return null
-  try {
-    // 先查到原始数据（含 _id）
-    const findRes = await db.collection(COLL_TICKETS).where({ id }).get()
-    if (!findRes.data || findRes.data.length === 0) return null
-    const doc = findRes.data[0]
-    await db.collection(COLL_TICKETS).doc(doc._id).update({
-      data: { status: 'closed', updatedAt: now }
-    })
-    return { ...doc, status: 'closed', updatedAt: now }
-  } catch (e) {
-    console.warn('[api.js] cancelTicket 失败:', e)
-    return null
+
+  const findRes = await db.collection(COLL_TICKETS).where({ id }).get()
+  if (!findRes.data || findRes.data.length === 0) {
+    throw new Error(`工单 ${id} 不存在`)
   }
+  const doc = findRes.data[0]
+  await db.collection(COLL_TICKETS).doc(doc._id).update({
+    data: { status: 'closed', updatedAt: now }
+  })
+  console.log('[api.js] ✅ 取消工单成功:', id)
+  return { ...doc, status: 'closed', updatedAt: now }
 }
 
-// Facade default export
 export default {
   getMember,
   getBanner,

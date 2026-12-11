@@ -98,13 +98,28 @@
 					uni.showToast({ title: '请填写必填项', icon: 'none' })
 					return
 				}
-				const ticket = await api.createTicket({
-					title: this.form.title,
-					category: this.form.category,
-					priority: this.form.priority,
-					description: this.form.description,
-					contact: this.form.contact
-				})
+				uni.showLoading({ title: '提交中...', mask: true })
+				let ticket
+				try {
+					ticket = await api.createTicket({
+						title: this.form.title,
+						category: this.form.category,
+						priority: this.form.priority,
+						description: this.form.description,
+						contact: this.form.contact
+					})
+				} catch (e) {
+					uni.hideLoading()
+					console.error('[submit] createTicket 失败:', e)
+					uni.showModal({
+						title: '提交失败',
+						content: '云开发连接不可用，请在微信开发者工具中开启云开发并绑定环境 tnt-2li3ywl4o。\n\n错误信息：' + (e.message || String(e)),
+						showCancel: false,
+						confirmText: '知道了'
+					})
+					return
+				}
+				uni.hideLoading()
 				uni.showModal({
 					title: '提交成功',
 					content: `工单号：${ticket.id}\n预计 2 小时内响应`,

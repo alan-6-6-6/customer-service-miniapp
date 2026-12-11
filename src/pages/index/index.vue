@@ -114,12 +114,12 @@
 			}
 		},
 		onShow() {
-			// 同步常量
 			this.member = api.getMember()
 			this.banner = api.getBanner()
-			// CloudBase 异步
 			api.listTickets().then(list => {
 				this.tickets = list
+			}).catch(e => {
+				console.warn('[首页] 工单加载失败:', e.message)
 			})
 		},
 		methods: {

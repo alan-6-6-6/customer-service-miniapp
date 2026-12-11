@@ -89,6 +89,8 @@
 		onShow() {
 			api.listTickets().then(list => {
 				this.tickets = list
+			}).catch(e => {
+				console.warn('[工单列表] 加载失败:', e.message)
 			})
 		},
 		methods: {
