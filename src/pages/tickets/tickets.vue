@@ -29,26 +29,46 @@
 				class="ticket-card"
 				@tap="openDetail(t)"
 			>
-				<view class="card-head">
-					<view class="ticket-title">{{ t.title }}</view>
-					<view class="status-badge" :class="statusClass(t.status)">{{ statusLabel(t.status) }}</view>
-				</view>
-				<view class="card-meta">
-					<text class="ticket-id">{{ t.id }}</text>
-					<text class="dot">·</text>
-					<text class="ticket-cat">{{ t.category }}</text>
-					<view
-						v-if="t.priority === 'high'"
-						class="priority urgent"
-					>紧急</view>
-					<view
-						v-else-if="t.priority === 'medium'"
-						class="priority normal"
-					>较急</view>
-				</view>
-				<view class="card-desc">{{ t.description }}</view>
-				<view class="card-foot">
-					<text class="time">{{ t.updatedAt || t.createdAt }}</text>
+				<!-- 左侧状态色竖条 -->
+				<view class="status-rail" :class="'rail-' + statusClass(t.status)"></view>
+
+				<view class="card-body">
+					<!-- 第一行：标题 + 状态 badge -->
+					<view class="card-head">
+						<view class="ticket-title">{{ t.title }}</view>
+						<view class="status-badge" :class="statusClass(t.status)">{{ statusLabel(t.status) }}</view>
+					</view>
+
+					<!-- 第二行：分类 chip + 优先级 chip -->
+					<view class="card-chips">
+						<view class="chip cat">{{ t.category }}</view>
+						<view v-if="t.priority === 'high'" class="chip prio-high">紧急</view>
+						<view v-else-if="t.priority === 'medium'" class="chip prio-medium">较急</view>
+					</view>
+
+					<!-- 第三行：描述 2 行截断（空描述或单字符时收起） -->
+					<view v-if="t.description && t.description.trim().length > 1" class="card-desc">{{ t.description }}</view>
+
+					<!-- 第四行：图片缩略（前 2 张） -->
+					<view v-if="t.images && t.images.length" class="card-images">
+						<image
+							v-for="(img, idx) in (t.images.length > 2 ? t.images.slice(0, 2) : t.images)"
+							:key="idx"
+							:src="img"
+							class="thumb"
+							mode="aspectFill"
+						/>
+					</view>
+
+					<!-- 底部：工单号 + 时间 + 箭头 -->
+					<view class="card-foot">
+						<view class="foot-left">
+							<text class="ticket-id">{{ t.id }}</text>
+							<text class="dot">·</text>
+							<text class="time">{{ t.updatedAt || t.createdAt }}</text>
+						</view>
+						<text class="arrow">›</text>
+					</view>
 				</view>
 			</view>
 		</view>
@@ -135,25 +155,32 @@
 	$spaceLg:  32rpx;
 	$spaceXl:  48rpx;
 
-	.page { min-height: 100vh; background: #F8FAFC; padding-bottom: 160rpx; }
+	// === 页面 ===
+	.page { min-height: 100vh; background: #F8FAFC; padding-bottom: 280rpx; }
 
+	// === Filter Bar ===
 	.filter-bar {
 		position: sticky; top: 0; z-index: 10;
-		display: flex; background: #fff; padding: $spaceSm $spaceSm;
+		display: flex; background: #fff; padding: $spaceSm $spaceMd;
 		border-bottom: 1rpx solid $divider;
 	}
 	.filter-tab {
 		flex: 1; display: flex; align-items: center; justify-content: center;
 		gap: $spaceXs; font-size: 28rpx; color: $ink3; padding: $spaceSm 0;
 		border-radius: $radiusSm; transition: all 0.18s ease;
-		&.active { color: $brand; background: $brandSoft; font-weight: 600; }
+		position: relative;
+		&.active { color: $brand; font-weight: 600; &::after {
+			content: ''; position: absolute; bottom: 2rpx; left: 50%;
+			transform: translateX(-50%); width: 40rpx; height: 4rpx;
+			background: $brand; border-radius: 2rpx;
+		} }
 	}
 	.tab-count {
-		font-size: 22rpx; background: #F3F4F6; color: $ink4;
+		font-size: 20rpx; background: #F3F4F6; color: $ink4;
 		padding: 2rpx 12rpx; border-radius: 20rpx;
-		.active & { background: $brand; color: #fff; }
 	}
 
+	// === 空状态 ===
 	.empty { display: flex; flex-direction: column; align-items: center; padding: 160rpx 60rpx; gap: $spaceMd; }
 	.empty-icon { font-size: 80rpx; }
 	.empty-text { font-size: 28rpx; color: $ink3; }
@@ -163,43 +190,78 @@
 		box-shadow: 0 4rpx 16rpx rgba(91,108,255,0.25);
 	}
 
+	// === 列表容器 ===
 	.ticket-list { padding: $spaceMd; }
+
+	// === 工单卡片（核心重设计）===
 	.ticket-card {
-		background: #fff; border-radius: $radiusLg; padding: $spaceLg;
-		margin-bottom: $spaceMd; border: 1rpx solid $divider;
+		position: relative;
+		background: #fff; border-radius: $radiusLg;
+		margin-bottom: $spaceLg;
+		border: 1rpx solid $divider;
+		overflow: hidden;
+		display: flex;
 	}
+
+	// 左侧状态色竖条
+	.status-rail {
+		width: 6rpx; flex-shrink: 0;
+		&.rail-s0 { background: $statusPending; }
+		&.rail-s2 { background: $statusResolved; }
+		&.rail-s3 { background: $statusClosed; }
+	}
+
+	// 卡片主体（右侧内容区，左 padding 让位给竖条）
+	.card-body {
+		flex: 1; padding: $spaceLg; display: flex; flex-direction: column; gap: $spaceSm;
+	}
+
+	// 第一行：标题 + 状态 badge
 	.card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: $spaceSm; }
 	.ticket-title { font-size: 30rpx; font-weight: 600; color: $ink; flex: 1; line-height: 1.4; }
-	.status-badge { font-size: 22rpx; padding: 4rpx 16rpx; border-radius: 20rpx; white-space: nowrap; }
+	.status-badge { font-size: 22rpx; padding: 4rpx 16rpx; border-radius: 20rpx; white-space: nowrap; flex-shrink: 0; }
 	.status-badge.s0 { background: $brandSoft; color: $statusPending; }
 	.status-badge.s2 { background: #ECFDF5; color: $statusResolved; }
 	.status-badge.s3 { background: #F3F4F6; color: $statusClosed; }
 
-	.card-meta { display: flex; align-items: center; gap: $spaceXs; margin-top: $spaceSm; font-size: 24rpx; color: $ink4; }
-	.ticket-id, .ticket-cat { color: $ink4; }
-	.dot { color: #D1D5DB; }
-
-	.priority { font-size: 20rpx; padding: 4rpx 16rpx; border-radius: 8rpx; margin-left: auto; position: relative; }
-	.priority.urgent {
-		background: #FEF2F2; color: $prioHigh;
-		border-left: 3rpx solid $prioHigh;
+	// 第二行：分类 chip + 优先级 chip（独立一行，灰色小字，弱存在感）
+	.card-chips { display: flex; align-items: center; gap: $spaceSm; }
+	.chip {
+		font-size: 22rpx; padding: 4rpx 14rpx; border-radius: 20rpx;
+		background: #F3F4F6; color: $ink3;
 	}
-	.priority.normal {
-		background: #FFFBEB; color: $prioMedium;
-		border-left: 3rpx solid $prioMedium;
-	}
+	.chip.prio-high { background: #FEF2F2; color: $prioHigh; font-weight: 600; }
+	.chip.prio-medium { background: #FFFBEB; color: $prioMedium; font-weight: 600; }
 
+	// 第三行：描述
 	.card-desc {
-		margin-top: $spaceSm; font-size: 26rpx; color: $ink2; line-height: 1.55;
+		font-size: 26rpx; color: $ink2; line-height: 1.55;
 		display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 	}
-	.card-foot { display: flex; justify-content: flex-end; margin-top: $spaceMd; padding-top: $spaceMd; border-top: 1rpx solid $divider; }
-	.time { font-size: 22rpx; color: $ink4; }
 
+	// 第四行：图片缩略
+	.card-images { display: flex; gap: $spaceSm; }
+	.thumb {
+		width: 160rpx; height: 160rpx; border-radius: $radiusMd;
+		background: $divider;
+	}
+
+	// 底部：工单号 + 时间 + 箭头
+	.card-foot {
+		display: flex; justify-content: space-between; align-items: center;
+		padding-top: $spaceSm;
+		border-top: 1rpx solid $divider;
+	}
+	.foot-left { display: flex; align-items: center; gap: $spaceXs; font-size: 22rpx; color: $ink4; }
+	.ticket-id { color: $ink4; }
+	.dot { color: #D1D5DB; }
+	.arrow { font-size: 36rpx; color: #D1D5DB; line-height: 1; }
+
+	// === FAB（固定 Tab Bar 上方右侧，不遮挡卡片）===
 	.fab {
-		position: fixed; right: $spaceLg; bottom: 180rpx;
+		position: fixed; right: $spaceMd; bottom: 140rpx;
 		width: 100rpx; height: 100rpx; border-radius: 50%;
-		background: #fff; color: $brand; font-size: 56rpx; font-weight: 400;
+		background: #fff; color: $brand; font-size: 56rpx; font-weight: 300;
 		display: flex; align-items: center; justify-content: center;
 		border: 2rpx solid $divider;
 		box-shadow: 0 8rpx 24rpx rgba(0,0,0,0.08); z-index: 20;
