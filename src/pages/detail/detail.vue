@@ -142,52 +142,86 @@
 </script>
 
 <style lang="scss">
-	.page { min-height: 100vh; background: #f5f6fa; padding-bottom: 60rpx; }
+	// === Design Tokens ===
+	$brand:     #5B6CFF;
+	$brandSoft: #EEF0FF;
+	$ink:       #111827;
+	$ink2:     #374151;
+	$ink3:     #6B7280;
+	$ink4:     #9CA3AF;
+	$divider:   #F3F4F6;
+	$statusPending:  #5B6CFF;
+	$statusResolved: #10B981;
+	$statusClosed:   #9CA3AF;
+	$prioHigh:   #EF4444;
+	$prioMedium: #F59E0B;
+	$prioLow:    #10B981;
+	$radiusSm: 12rpx;
+	$radiusMd: 16rpx;
+	$radiusLg: 24rpx;
+	$spaceXs:  8rpx;
+	$spaceSm:  16rpx;
+	$spaceMd:  24rpx;
+	$spaceLg:  32rpx;
+	$spaceXl:  48rpx;
 
-	.empty { display: flex; flex-direction: column; align-items: center; padding: 160rpx 60rpx; gap: 20rpx; }
+	.page { min-height: 100vh; background: #F8FAFC; padding-bottom: 60rpx; }
+
+	.empty { display: flex; flex-direction: column; align-items: center; padding: 160rpx 60rpx; gap: $spaceMd; }
 	.empty-icon { font-size: 80rpx; }
-	.empty-text { font-size: 28rpx; color: #909399; }
-	.empty-btn { margin-top: 16rpx; padding: 18rpx 48rpx; background: #667eea; color: #fff; font-size: 28rpx; border-radius: 32rpx; }
-
-	.status-hero {
-		text-align: center; padding: 60rpx 32rpx 48rpx; color: #fff;
-		background: linear-gradient(135deg, #667eea, #764ba2);
+	.empty-text { font-size: 28rpx; color: $ink3; }
+	.empty-btn {
+		margin-top: $spaceSm; padding: 18rpx 48rpx;
+		background: $brand; color: #fff; font-size: 28rpx; border-radius: 32rpx;
+		box-shadow: 0 4rpx 16rpx rgba(91,108,255,0.25);
 	}
-	.status-hero.hero-resolved { background: linear-gradient(135deg, #43e97b, #38f9d7); }
-	.status-hero.hero-closed { background: linear-gradient(135deg, #9fa4af, #c0c4cc); }
 
-	.status-big { font-size: 44rpx; font-weight: 600; }
-	.ticket-id { font-size: 24rpx; opacity: 0.85; margin-top: 8rpx; }
+	// Hero 区：去渐变，纯色更专业
+	.status-hero {
+		text-align: center; padding: 60rpx $spaceLg 48rpx; color: #fff;
+		background: $statusPending;
+	}
+	.status-hero.hero-resolved { background: $statusResolved; }
+	.status-hero.hero-closed   { background: $statusClosed; }
 
-	.info-block { margin: -20rpx 24rpx 0; background: #fff; border-radius: 20rpx; padding: 8rpx 28rpx; box-shadow: 0 2rpx 12rpx rgba(0,0,0,0.04); }
-	.info-row { padding: 28rpx 0; border-bottom: 1rpx solid #f2f3f7; }
-	.info-row:last-child { border-bottom: none; }
-	.info-row.two-col { display: flex; gap: 24rpx; }
+	.status-big { font-size: 44rpx; font-weight: 600; letter-spacing: 2rpx; }
+	.ticket-id { font-size: 24rpx; opacity: 0.85; margin-top: $spaceXs; }
+
+	.info-block {
+		margin: -20rpx $spaceMd 0; background: #fff;
+		border-radius: $radiusLg; padding: 0 $spaceLg;
+		border: 1rpx solid $divider;
+	}
+	.info-row { padding-top: $spaceLg; padding-bottom: $spaceLg; }
+	.info-row:first-child { padding-top: $spaceLg; }
+	.info-row.two-col { display: flex; gap: $spaceLg; }
 	.info-row.two-col .col { flex: 1; }
 
-	.info-label { display: block; font-size: 22rpx; color: #909399; margin-bottom: 12rpx; }
-	.info-value { font-size: 28rpx; color: #1a1a2e; line-height: 1.5; }
-	.info-value.title { font-size: 32rpx; font-weight: 600; }
-	.info-value.desc { white-space: pre-wrap; }
-	.info-value.muted { color: #909399; font-size: 26rpx; }
+	.info-label { display: block; font-size: 22rpx; color: $ink3; margin-bottom: $spaceSm; }
+	.info-value { font-size: 28rpx; color: $ink; line-height: 1.55; }
+	.info-value.title { font-size: 32rpx; font-weight: 600; color: $ink; }
+	.info-value.desc { white-space: pre-wrap; color: $ink2; }
+	.info-value.muted { color: $ink4; font-size: 26rpx; }
 
 	.chip { display: inline-block; font-size: 24rpx; padding: 6rpx 20rpx; border-radius: 16rpx; }
-	.chip.cat { background: #ecf5ff; color: #409EFF; }
-	.chip.prio-low { background: #f0f9eb; color: #67C23A; }
-	.chip.prio-medium { background: #fdf6ec; color: #e6a23c; }
-	.chip.prio-high { background: #fef0f0; color: #f56c6c; }
+	.chip.cat { background: $brandSoft; color: $brand; }
+	.chip.prio-low    { background: #ECFDF5; color: $prioLow; }
+	.chip.prio-medium { background: #FFFBEB; color: $prioMedium; }
+	.chip.prio-high   { background: #FEF2F2; color: $prioHigh; }
 
-	/* 图片预览区（v2 新增） */
-	.image-grid { display: flex; flex-wrap: wrap; gap: 12rpx; margin-top: 8rpx; }
+	.image-grid { display: flex; flex-wrap: wrap; gap: $spaceSm; margin-top: $spaceXs; }
 	.image-thumb {
-		width: 160rpx; height: 160rpx; border-radius: 12rpx;
-		background: #f5f6fa;
+		width: 160rpx; height: 160rpx; border-radius: $radiusMd;
+		background: #F3F4F6;
 	}
 
-	.action-bar { padding: 48rpx 32rpx 0; }
+	.action-bar { padding: $spaceXl $spaceMd 0; }
+	// 取消按钮：红色边框按钮，视觉重量比主提交按钮轻
 	.cancel-btn {
 		width: 100%; height: 88rpx; border-radius: 44rpx;
-		background: #f56c6c; color: #fff; font-size: 30rpx; font-weight: 600;
+		background: #FEF2F2; color: $prioHigh;
+		font-size: 30rpx; font-weight: 500;
 		display: flex; align-items: center; justify-content: center;
+		border: 2rpx solid $prioHigh;
 	}
 </style>

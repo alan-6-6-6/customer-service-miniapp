@@ -113,67 +113,95 @@
 </script>
 
 <style lang="scss">
-	.page { min-height: 100vh; background: #f5f6fa; padding-bottom: 160rpx; }
+	// === Design Tokens ===
+	$brand:     #5B6CFF;
+	$brandSoft:#EEF0FF;
+	$ink:       #111827;
+	$ink2:     #374151;
+	$ink3:     #6B7280;
+	$ink4:     #9CA3AF;
+	$divider:   #F3F4F6;
+	$statusPending:  #5B6CFF;
+	$statusResolved: #10B981;
+	$statusClosed:   #9CA3AF;
+	$prioHigh:   #EF4444;
+	$prioMedium: #F59E0B;
+	$radiusSm: 12rpx;
+	$radiusMd: 16rpx;
+	$radiusLg: 24rpx;
+	$spaceXs:  8rpx;
+	$spaceSm:  16rpx;
+	$spaceMd:  24rpx;
+	$spaceLg:  32rpx;
+	$spaceXl:  48rpx;
+
+	.page { min-height: 100vh; background: #F8FAFC; padding-bottom: 160rpx; }
 
 	.filter-bar {
 		position: sticky; top: 0; z-index: 10;
-		display: flex; background: #fff; padding: 20rpx 16rpx;
-		border-bottom: 1rpx solid #f0f0f5;
+		display: flex; background: #fff; padding: $spaceSm $spaceSm;
+		border-bottom: 1rpx solid $divider;
 	}
 	.filter-tab {
 		flex: 1; display: flex; align-items: center; justify-content: center;
-		gap: 8rpx; font-size: 28rpx; color: #606266; padding: 16rpx 0;
-		border-radius: 12rpx; transition: all 0.2s;
-		&.active { color: #667eea; background: #f0f0ff; font-weight: 600; }
+		gap: $spaceXs; font-size: 28rpx; color: $ink3; padding: $spaceSm 0;
+		border-radius: $radiusSm; transition: all 0.18s ease;
+		&.active { color: $brand; background: $brandSoft; font-weight: 600; }
 	}
 	.tab-count {
-		font-size: 22rpx; background: #f5f6fa; color: #909399;
+		font-size: 22rpx; background: #F3F4F6; color: $ink4;
 		padding: 2rpx 12rpx; border-radius: 20rpx;
-		.active & { background: #667eea; color: #fff; }
+		.active & { background: $brand; color: #fff; }
 	}
 
-	.empty { display: flex; flex-direction: column; align-items: center; padding: 160rpx 60rpx; gap: 20rpx; }
+	.empty { display: flex; flex-direction: column; align-items: center; padding: 160rpx 60rpx; gap: $spaceMd; }
 	.empty-icon { font-size: 80rpx; }
-	.empty-text { font-size: 28rpx; color: #909399; }
+	.empty-text { font-size: 28rpx; color: $ink3; }
 	.empty-btn {
-		margin-top: 16rpx; padding: 18rpx 48rpx;
-		background: linear-gradient(135deg, #667eea, #764ba2);
-		color: #fff; font-size: 28rpx; border-radius: 32rpx;
+		margin-top: $spaceSm; padding: 18rpx 48rpx;
+		background: $brand; color: #fff; font-size: 28rpx; border-radius: 32rpx;
+		box-shadow: 0 4rpx 16rpx rgba(91,108,255,0.25);
 	}
 
-	.ticket-list { padding: 24rpx; }
+	.ticket-list { padding: $spaceMd; }
 	.ticket-card {
-		background: #fff; border-radius: 20rpx; padding: 28rpx;
-		margin-bottom: 20rpx; box-shadow: 0 2rpx 12rpx rgba(0,0,0,0.04);
+		background: #fff; border-radius: $radiusLg; padding: $spaceLg;
+		margin-bottom: $spaceMd; border: 1rpx solid $divider;
 	}
-	.card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16rpx; }
-	.ticket-title { font-size: 30rpx; font-weight: 600; color: #1a1a2e; flex: 1; line-height: 1.4; }
+	.card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: $spaceSm; }
+	.ticket-title { font-size: 30rpx; font-weight: 600; color: $ink; flex: 1; line-height: 1.4; }
 	.status-badge { font-size: 22rpx; padding: 4rpx 16rpx; border-radius: 20rpx; white-space: nowrap; }
-	.status-badge.s0 { background: #ecf5ff; color: #409EFF; }
-	.status-badge.s2 { background: #f0f9eb; color: #67C23A; }
-	.status-badge.s3 { background: #f4f4f5; color: #C0C4CC; }
+	.status-badge.s0 { background: $brandSoft; color: $statusPending; }
+	.status-badge.s2 { background: #ECFDF5; color: $statusResolved; }
+	.status-badge.s3 { background: #F3F4F6; color: $statusClosed; }
 
-	.card-meta { display: flex; align-items: center; gap: 10rpx; margin-top: 16rpx; font-size: 24rpx; color: #909399; }
-	.ticket-id, .ticket-cat { color: #909399; }
-	.dot { color: #d0d4dc; }
+	.card-meta { display: flex; align-items: center; gap: $spaceXs; margin-top: $spaceSm; font-size: 24rpx; color: $ink4; }
+	.ticket-id, .ticket-cat { color: $ink4; }
+	.dot { color: #D1D5DB; }
 
-	.priority { font-size: 20rpx; padding: 2rpx 14rpx; border-radius: 8rpx; margin-left: auto; }
-	.priority.urgent { background: #fef0f0; color: #f56c6c; }
-	.priority.normal { background: #fdf6ec; color: #e6a23c; }
+	.priority { font-size: 20rpx; padding: 4rpx 16rpx; border-radius: 8rpx; margin-left: auto; position: relative; }
+	.priority.urgent {
+		background: #FEF2F2; color: $prioHigh;
+		border-left: 3rpx solid $prioHigh;
+	}
+	.priority.normal {
+		background: #FFFBEB; color: $prioMedium;
+		border-left: 3rpx solid $prioMedium;
+	}
 
 	.card-desc {
-		margin-top: 16rpx; font-size: 26rpx; color: #606266; line-height: 1.5;
+		margin-top: $spaceSm; font-size: 26rpx; color: $ink2; line-height: 1.55;
 		display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 	}
-	.card-foot { display: flex; justify-content: flex-end; margin-top: 20rpx; padding-top: 16rpx; border-top: 1rpx solid #f2f3f7; }
-	.time { font-size: 22rpx; color: #c0c4cc; }
+	.card-foot { display: flex; justify-content: flex-end; margin-top: $spaceMd; padding-top: $spaceMd; border-top: 1rpx solid $divider; }
+	.time { font-size: 22rpx; color: $ink4; }
 
 	.fab {
-		position: fixed; right: 40rpx; bottom: 180rpx;
+		position: fixed; right: $spaceLg; bottom: 180rpx;
 		width: 100rpx; height: 100rpx; border-radius: 50%;
-		background: linear-gradient(135deg, #667eea, #764ba2);
-		color: #fff; font-size: 56rpx; font-weight: 300;
+		background: #fff; color: $brand; font-size: 56rpx; font-weight: 400;
 		display: flex; align-items: center; justify-content: center;
-		box-shadow: 0 8rpx 30rpx rgba(102,126,234,0.4); z-index: 20;
+		border: 2rpx solid $divider;
+		box-shadow: 0 8rpx 24rpx rgba(0,0,0,0.08); z-index: 20;
 	}
 </style>

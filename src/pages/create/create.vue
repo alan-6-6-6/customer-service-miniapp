@@ -245,76 +245,108 @@
 </script>
 
 <style lang="scss">
-	.page { min-height: 100vh; background: #f5f6fa; padding: 24rpx 24rpx 180rpx; }
+	// === Design Tokens ===
+	$brand:     #5B6CFF;
+	$brandSoft:#EEF0FF;
+	$ink:       #111827;
+	$ink2:     #374151;
+	$ink3:     #6B7280;
+	$ink4:     #9CA3AF;
+	$divider:   #F3F4F6;
+	$prioHigh: #EF4444;
+	$prioMedium:#F59E0B;
+	$prioLow:  #10B981;
+	$radiusSm: 12rpx;
+	$radiusMd: 16rpx;
+	$radiusLg: 24rpx;
+	$spaceXs:  8rpx;
+	$spaceSm:  16rpx;
+	$spaceMd:  24rpx;
+	$spaceLg:  32rpx;
+	$spaceXl:  48rpx;
 
-	.form-card { background: #fff; border-radius: 20rpx; padding: 8rpx 28rpx; }
-	.form-item { padding: 28rpx 0; border-bottom: 1rpx solid #f2f3f7; }
-	.form-item:last-child { border-bottom: none; }
+	.page { min-height: 100vh; background: #F8FAFC; padding: $spaceMd $spaceMd 180rpx; }
 
-	.form-label { font-size: 26rpx; color: #333; margin-bottom: 18rpx; display: flex; align-items: center; }
-	.required { color: #f56c6c; margin-right: 6rpx; }
-	.form-hint { font-size: 22rpx; color: #c0c4cc; margin-top: 12rpx; }
+	.form-card {
+		background: #fff; border-radius: $radiusLg;
+		padding: $spaceLg; display: flex; flex-direction: column;
+		box-shadow: 0 1rpx 2rpx rgba(0,0,0,0.04);
+	}
+	.form-item {
+		padding-bottom: $spaceXl;
+		&:last-child { padding-bottom: 0; }
+	}
 
-	.form-input { width: 100%; font-size: 30rpx; color: #1a1a2e; height: 64rpx; }
-	.form-textarea { width: 100%; font-size: 28rpx; color: #1a1a2e; height: 240rpx; line-height: 1.6; }
-	.char-count { text-align: right; font-size: 22rpx; color: #c0c4cc; margin-top: 8rpx; }
+	.form-label { font-size: 26rpx; color: $ink2; margin-bottom: $spaceMd; display: flex; align-items: center; font-weight: 500; }
+	.required { color: $prioHigh; margin-right: $spaceXs; }
+	.form-hint { font-size: 22rpx; color: $ink4; margin-top: $spaceSm; }
 
-	.tag-list { display: flex; flex-wrap: wrap; gap: 16rpx; }
+	.form-input { width: 100%; font-size: 30rpx; color: $ink; height: 64rpx; }
+	.form-textarea { width: 100%; font-size: 28rpx; color: $ink; height: 240rpx; line-height: 1.6; }
+	.char-count { text-align: right; font-size: 22rpx; color: $ink4; margin-top: $spaceXs; }
+
+	// 分类 tag
+	.tag-list { display: flex; flex-wrap: wrap; gap: $spaceSm; }
 	.tag {
-		font-size: 26rpx; padding: 14rpx 32rpx; border-radius: 32rpx;
-		background: #f5f6fa; color: #606266; border: 2rpx solid transparent;
-		&.active { background: #ecf5ff; color: #409EFF; border-color: #409EFF; }
+		font-size: 26rpx; padding: 14rpx 32rpx; border-radius: 999rpx;
+		background: #F3F4F6; color: $ink3; border: 2rpx solid transparent;
+		transition: all 0.18s ease;
+		&.active { background: $brandSoft; color: $brand; border-color: $brand; font-weight: 500; }
 	}
 
-	.priority-list { display: flex; gap: 20rpx; }
+	// 优先级按钮 — 反转：激活时浅底色 + 深文字
+	.priority-list { display: flex; gap: $spaceMd; }
 	.priority-btn {
-		flex: 1; display: flex; align-items: center; justify-content: center; gap: 10rpx;
-		padding: 20rpx 0; border-radius: 12rpx; background: #f5f6fa;
-		font-size: 26rpx; color: #606266; border: 2rpx solid transparent;
-		.p-dot { width: 16rpx; height: 16rpx; border-radius: 50%; background: #c0c4cc; }
-		&.low.active { background: #f0f9eb; color: #67C23A; border-color: #67C23A; .p-dot { background: #67C23A; } }
-		&.medium.active { background: #fdf6ec; color: #e6a23c; border-color: #e6a23c; .p-dot { background: #e6a23c; } }
-		&.high.active { background: #fef0f0; color: #f56c6c; border-color: #f56c6c; .p-dot { background: #f56c6c; } }
+		flex: 1; display: flex; align-items: center; justify-content: center; gap: $spaceXs;
+		padding: 20rpx 0; border-radius: $radiusSm;
+		background: #F3F4F6; color: $ink3;
+		border: 2rpx solid transparent;
+		transition: all 0.18s ease;
+		.p-dot { width: 16rpx; height: 16rpx; border-radius: 50%; background: #D1D5DB; transition: background 0.18s; }
+		&.low.active    { background: #ECFDF5; color: $prioLow;    border-color: $prioLow;    .p-dot { background: $prioLow; } }
+		&.medium.active { background: #FFFBEB; color: $prioMedium; border-color: $prioMedium; .p-dot { background: $prioMedium; } }
+		&.high.active   { background: #FEF2F2; color: $prioHigh;   border-color: $prioHigh;   .p-dot { background: $prioHigh; } }
 	}
 
-	/* 图片上传区 */
-	.image-grid { display: flex; flex-wrap: wrap; gap: 16rpx; }
+	// 图片上传区
+	.image-grid { display: flex; flex-wrap: wrap; gap: $spaceSm; }
 	.image-cell {
-		position: relative; width: 160rpx; height: 160rpx; border-radius: 12rpx; overflow: hidden;
+		position: relative; width: 160rpx; height: 160rpx; border-radius: $radiusMd; overflow: hidden;
 		.image-thumb { width: 100%; height: 100%; display: block; }
 		.image-remove {
 			position: absolute; top: -4rpx; right: -4rpx;
 			width: 40rpx; height: 40rpx; border-radius: 50%;
-			background: rgba(0,0,0,0.6); color: #fff; font-size: 28rpx;
+			background: rgba(0,0,0,0.55); color: #fff; font-size: 28rpx;
 			display: flex; align-items: center; justify-content: center;
 		}
 		.image-mask {
-			position: absolute; inset: 0; background: rgba(0,0,0,0.55);
+			position: absolute; inset: 0; background: rgba(0,0,0,0.5);
 			display: flex; align-items: center; justify-content: center;
 			.image-loading { font-size: 22rpx; color: #fff; }
-			&.error { background: rgba(245,108,108,0.7); }
+			&.error { background: rgba(239,68,68,0.75); }
 		}
 	}
 	.image-add {
-		width: 160rpx; height: 160rpx; border-radius: 12rpx;
-		border: 2rpx dashed #dcdfe6; background: #fafbfc;
-		display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8rpx;
-		.add-icon { font-size: 48rpx; color: #c0c4cc; line-height: 1; }
-		.add-text { font-size: 22rpx; color: #c0c4cc; }
+		width: 160rpx; height: 160rpx; border-radius: $radiusMd;
+		border: 2rpx dashed $brand; background: $brandSoft;
+		display: flex; flex-direction: column; align-items: center; justify-content: center; gap: $spaceXs;
+		.add-icon { font-size: 44rpx; color: $brand; line-height: 1; }
+		.add-text { font-size: 22rpx; color: $brand; }
 	}
 
 	.submit-bar {
 		position: fixed; left: 0; right: 0; bottom: 0;
-		padding: 24rpx 32rpx 48rpx; background: #fff;
-		box-shadow: 0 -4rpx 24rpx rgba(0,0,0,0.05);
-		display: flex; flex-direction: column; align-items: center; gap: 12rpx;
+		padding: $spaceMd $spaceMd $spaceXl; background: #fff;
+		border-top: 1rpx solid $divider;
+		display: flex; flex-direction: column; align-items: center; gap: $spaceXs;
 	}
 	.submit-btn {
 		width: 100%; height: 88rpx; border-radius: 44rpx;
-		background: linear-gradient(135deg, #667eea, #764ba2);
+		background: $brand;
 		color: #fff; font-size: 32rpx; font-weight: 600;
 		display: flex; align-items: center; justify-content: center;
-		&.disabled { background: #dcdfe6; pointer-events: none; }
+		box-shadow: 0 4rpx 16rpx rgba(91,108,255,0.3);
+		&.disabled { background: #E5E7EB; box-shadow: none; pointer-events: none; }
 	}
-	.submit-hint { font-size: 22rpx; color: #c0c4cc; }
+	.submit-hint { font-size: 22rpx; color: $ink4; }
 </style>
