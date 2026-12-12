@@ -148,19 +148,41 @@
 </script>
 
 <style lang="scss">
-	.page { min-height: 100vh; background: #f5f6fa; padding-bottom: 120rpx; }
+	// === Design Tokens（与 PR #31 统一）===
+	$brand:     #5B6CFF;
+	$brandSoft: #EEF0FF;
+	$ink:       #111827;
+	$ink2:      #374151;
+	$ink3:      #6B7280;
+	$ink4:      #9CA3AF;
+	$divider:   #F3F4F6;
+	$statusPending:  #5B6CFF;
+	$statusResolved: #10B981;
+	$statusClosed:   #9CA3AF;
+	$prioHigh:   #EF4444;
+	$prioMedium: #F59E0B;
+	$radiusSm: 12rpx;
+	$radiusMd: 16rpx;
+	$radiusLg: 24rpx;
+	$spaceXs:  8rpx;
+	$spaceSm:  16rpx;
+	$spaceMd:  24rpx;
+	$spaceLg:  32rpx;
+	$spaceXl:  48rpx;
 
-	/* 会员卡片 */
+	.page { min-height: 100vh; background: #F8FAFC; padding-bottom: 120rpx; }
+
+	// === 会员卡片（hero）—— 去紫色渐变，改纯色 ===
 	.member-card {
-		position: relative; margin: 24rpx; border-radius: 20rpx; overflow: hidden;
-		box-shadow: 0 8rpx 30rpx rgba(80, 120, 200, 0.15);
+		position: relative; margin: $spaceMd; border-radius: $radiusLg; overflow: hidden;
+		box-shadow: 0 8rpx 24rpx rgba(91,108,255,0.12);
 	}
 	.member-bg {
 		position: absolute; inset: 0;
-		background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+		background: $brand;
 	}
-	.member-content { position: relative; padding: 40rpx 32rpx 32rpx; color: #fff; }
-	.member-head { display: flex; align-items: center; gap: 24rpx; }
+	.member-content { position: relative; padding: 40rpx $spaceLg $spaceLg; color: #fff; }
+	.member-head { display: flex; align-items: center; gap: $spaceMd; }
 	.avatar {
 		width: 96rpx; height: 96rpx; border-radius: 50%;
 		background: rgba(255,255,255,0.25);
@@ -170,67 +192,75 @@
 	}
 	.member-info { flex: 1; }
 	.member-name { font-size: 36rpx; font-weight: 600; }
-	.member-level { display: flex; align-items: center; gap: 16rpx; margin-top: 8rpx; }
+	.member-level { display: flex; align-items: center; gap: $spaceSm; margin-top: $spaceXs; }
 	.level-tag {
 		font-size: 22rpx; padding: 4rpx 14rpx;
-		background: rgba(255,215,100,0.25); border-radius: 20rpx;
-		color: #ffe58a; border: 1rpx solid rgba(255,220,120,0.5);
+		background: rgba(255,255,255,0.22); border-radius: 20rpx;
+		color: #fff; border: 1rpx solid rgba(255,255,255,0.45);
 	}
 	.member-phone { font-size: 24rpx; opacity: 0.85; }
 	.member-stats {
-		margin-top: 36rpx; display: flex; align-items: center;
-		background: rgba(255,255,255,0.12); border-radius: 16rpx; padding: 24rpx 0;
+		margin-top: $spaceLg; display: flex; align-items: center;
+		background: rgba(255,255,255,0.1); border-radius: $radiusMd; padding: $spaceMd 0;
 	}
-	.stat { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6rpx; }
+	.stat { flex: 1; display: flex; flex-direction: column; align-items: center; gap: $spaceXs; }
 	.stat-num { font-size: 34rpx; font-weight: 600; }
-	.stat-label { font-size: 22rpx; opacity: 0.8; }
-	.stat-divider { width: 1rpx; height: 56rpx; background: rgba(255,255,255,0.25); }
+	.stat-label { font-size: 22rpx; opacity: 0.75; }
+	.stat-divider { width: 1rpx; height: 56rpx; background: rgba(255,255,255,0.2); }
 
-	/* 公告 Banner */
+	// === 公告 Banner（浅黄底保留，tokens 对齐）===
 	.banner {
-		margin: 0 24rpx 24rpx; padding: 20rpx 24rpx;
+		margin: 0 $spaceMd $spaceMd; padding: $spaceSm $spaceMd;
 		background: linear-gradient(90deg, #fff7e6, #fffbe6);
-		border-radius: 14rpx; border: 1rpx solid #ffe58f;
-		display: flex; align-items: center; gap: 12rpx;
+		border-radius: $radiusMd; border: 1rpx solid #ffe58f;
+		display: flex; align-items: center; gap: $spaceSm;
 	}
 	.banner-icon { font-size: 28rpx; }
 	.banner-text { font-size: 24rpx; color: #8c6b00; flex: 1; }
 
-	/* section 通用 */
-	.section { margin: 24rpx 24rpx 0; background: #fff; border-radius: 20rpx; padding: 28rpx; }
-	.section-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24rpx; }
-	.section-title { font-size: 30rpx; font-weight: 600; color: #1a1a2e; }
-	.section-more { font-size: 24rpx; color: #909399; }
-
-	/* 快捷入口 */
-	.quick-grid { display: flex; justify-content: space-between; }
-	.quick-item { display: flex; flex-direction: column; align-items: center; gap: 12rpx; }
-	.quick-icon {
-		width: 88rpx; height: 88rpx; border-radius: 24rpx;
-		display: flex; align-items: center; justify-content: center; font-size: 40rpx;
+	// === section 通用 ===
+	.section {
+		margin: $spaceMd $spaceMd 0; background: #fff;
+		border-radius: $radiusLg; padding: $spaceLg;
+		border: 1rpx solid $divider;
 	}
-	.q1 { background: linear-gradient(135deg, #ff9a9e, #fad0c4); }
-	.q2 { background: linear-gradient(135deg, #a1c4fd, #c2e9fb); }
-	.q3 { background: linear-gradient(135deg, #a8edea, #fed6e3); }
-	.q4 { background: linear-gradient(135deg, #ffecd2, #fcb69f); }
-	.quick-label { font-size: 24rpx; color: #4a4a6a; }
+	.section-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: $spaceLg; }
+	.section-title { font-size: 30rpx; font-weight: 600; color: $ink; }
+	.section-more { font-size: 24rpx; color: $ink4; }
 
-	/* 工单卡片 */
-	.empty { display: flex; flex-direction: column; align-items: center; padding: 60rpx 0; gap: 12rpx; }
+	// === 快捷入口 —— 去彩色渐变，统一 $brandSoft/$brand ===
+	.quick-grid { display: flex; justify-content: space-between; }
+	.quick-item { display: flex; flex-direction: column; align-items: center; gap: $spaceSm; }
+	.quick-icon {
+		width: 88rpx; height: 88rpx; border-radius: $radiusMd;
+		display: flex; align-items: center; justify-content: center;
+		font-size: 40rpx;
+		background: $brandSoft; color: $brand;
+	}
+	.q1, .q2, .q3, .q4 {
+		background: $brandSoft; color: $brand;
+	}
+	.quick-label { font-size: 24rpx; color: $ink3; }
+
+	// === 最近工单卡片 ===
+	.empty { display: flex; flex-direction: column; align-items: center; padding: 60rpx 0; gap: $spaceSm; }
 	.empty-icon { font-size: 56rpx; }
-	.empty-text { font-size: 26rpx; color: #909399; }
+	.empty-text { font-size: 26rpx; color: $ink3; }
 
-	.ticket-card { border: 1rpx solid #f0f0f5; border-radius: 16rpx; padding: 24rpx; margin-bottom: 20rpx; }
+	.ticket-card {
+		border: 1rpx solid $divider; border-radius: $radiusMd;
+		padding: $spaceMd; margin-bottom: $spaceMd;
+	}
 	.ticket-card:last-child { margin-bottom: 0; }
 	.ticket-top { display: flex; justify-content: space-between; align-items: center; }
-	.ticket-title { font-size: 28rpx; font-weight: 600; color: #1a1a2e; flex: 1; margin-right: 16rpx; }
+	.ticket-title { font-size: 28rpx; font-weight: 600; color: $ink; flex: 1; margin-right: $spaceSm; }
 	.status-badge { font-size: 22rpx; padding: 4rpx 16rpx; border-radius: 20rpx; white-space: nowrap; }
-	.status-badge.s0 { background: #ecf5ff; color: #409EFF; }
-	.status-badge.s2 { background: #f0f9eb; color: #67C23A; }
-	.status-badge.s3 { background: #f4f4f5; color: #C0C4CC; }
+	.status-badge.s0 { background: $brandSoft; color: $statusPending; }
+	.status-badge.s2 { background: #ECFDF5; color: $statusResolved; }
+	.status-badge.s3 { background: #F3F4F6; color: $statusClosed; }
 	.ticket-bottom { display: flex; justify-content: space-between; align-items: center; margin-top: 14rpx; }
-	.ticket-time { font-size: 22rpx; color: #b0b3b8; }
+	.ticket-time { font-size: 22rpx; color: $ink4; }
 	.priority { font-size: 20rpx; padding: 2rpx 12rpx; border-radius: 8rpx; }
-	.priority.urgent { background: #fef0f0; color: #f56c6c; }
-	.priority.normal { background: #fdf6ec; color: #e6a23c; }
+	.priority.urgent { background: #FEF2F2; color: $prioHigh; }
+	.priority.normal { background: #FFFBEB; color: $prioMedium; }
 </style>
