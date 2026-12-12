@@ -19,19 +19,47 @@ const SEED_BANNER = {
   text: '客服在线时间 9:00 - 21:00，节假日照常值班'
 }
 
-// ==== 时间工具：UTC/ISO 时间 → 北京时间字符串 ====
-// 根因：CloudBase 云函数 Node.js 运行在 UTC 时区，MongoDB BSON Date 存 UTC，
-// 前端直接显示 ISO 字符串如 "2026-12-12T07:30:00.000Z" 会导致慢 8 小时。
-// 修复：统一在 api.js 返回前做一次 toLocaleString 格式化。
+// ==== 时间工具：三种输入 → 北京时间 YYYY-MM-DD HH:mm ====
+// 根因链路（完整复盘）：
+//   v1 云函数 Node.js UTC 时区 → nowString() getHours() 拼 UTC 字符串 → 慢 8 小时
+//   v2 新工单：云函数改返回 Date.now()（UTC 毫秒时间戳）
+//   历史数据兼容：MongoDB 里已存 "2026-12-12 07:53" UTC 格式化字符串（无 T/Z）
+//
+// 三种输入类型：
+//   1) 整数时间戳（v2 新数据）→ new Date(ts).getHours() = UTC+8 北京时间 ✅
+//   2) ISO Z 字符串 "2026-12-12T07:53:00.000Z" → new Date 解析 UTC → getHours() = UTC+8 ✅
+//   3) 旧格式化字符串 "2026-12-12 07:53"（v1 历史 UTC，无 T/Z）→ 正则拆 +8 小时 ✅
+const CN_TZ_OFFSET_MIN = 8 * 60
 function formatCnTime(input) {
   if (input == null || input === '') return ''
-  const d = new Date(input)
-  if (isNaN(d.getTime())) {
-    // 兜底：已经是格式化过的字符串，原样返回
-    return String(input)
-  }
   const pad = n => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
+
+  // 类型 1：整数时间戳（v2 新数据）
+  if (typeof input === 'number') {
+    const d = new Date(input)
+    if (isNaN(d.getTime())) return String(input)
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
+  }
+  if (typeof input !== 'string') return String(input)
+
+  // 类型 2：ISO 字符串（含 T 或 Z）
+  if (/[TZ]/.test(input)) {
+    const d = new Date(input)
+    if (!isNaN(d.getTime())) {
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
+    }
+  }
+
+  // 类型 3：YYYY-MM-DD HH:mm（v1 历史 UTC 字符串）→ 手动补 +8h
+  const m = input.match(/^(\d{4})-(\d{1,2})-(\d{1,2})[T ](\d{1,2}):(\d{1,2})/)
+  if (m) {
+    const utcD = new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5])
+    const cnTs = utcD.getTime() + CN_TZ_OFFSET_MIN * 60 * 1000
+    const cnD = new Date(cnTs)
+    return `${cnD.getFullYear()}-${pad(cnD.getMonth() + 1)}-${pad(cnD.getDate())} ${pad(cnD.getHours())}:${pad(cnD.getMinutes())}`
+  }
+
+  return input
 }
 
 // 给单个 ticket 对象格式化时间字段

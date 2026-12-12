@@ -10,10 +10,9 @@ function redactOpenid(openid) {
   return openid.slice(0, 6) + '***'
 }
 
-function nowString() {
-  const d = new Date()
-  const pad = n => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
+// 返回 UTC 毫秒时间戳（整数），让前端统一格式化
+function nowTs() {
+  return Date.now()
 }
 
 exports.main = async (event) => {
@@ -39,7 +38,7 @@ exports.main = async (event) => {
       return { code: 403, error: '无权操作此工单' }
     }
 
-    const now = nowString()
+    const now = nowTs()
     await db.collection(COLL).doc(doc._id).update({
       data: { status: 'closed', updatedAt: now }
     })
