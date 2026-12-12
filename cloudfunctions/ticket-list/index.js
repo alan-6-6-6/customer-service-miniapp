@@ -1,3 +1,4 @@
+// DEPLOY_MARK: fix/40-ticket-list-sort PR#41-patched
 const cloud = require('wx-server-sdk')
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV })
 
@@ -5,26 +6,19 @@ const db = cloud.database()
 const _ = db.command
 const COLL = 'cs_tickets'
 
-// 把各种 updatedAt 格式统一 parse 成时间戳（毫秒）
-// 兼容 4 种输入：
-//   1) 数字时间戳（Date.now()，PR #39 后新工单）
-//   2) Date 对象（MongoDB BSON Date，CloudBase SDK 返回的 Date 实例）
-//   3) ISO Z 字符串 "2026-12-12T07:53:00.000Z"
-//   4) v1 历史 UTC 格式化字符串 "2026-12-12 07:53"（无 T/Z，需补 +8h）
 const CN_OFFSET_MS = 8 * 60 * 60 * 1000
+
+// 统一把 updatedAt 转成时间戳（毫秒）
+// 兼容 4 种类型：number / Date / ISO字符串 / v1历史UTC字符串
 function toTs(val) {
   if (val == null) return 0
-  // 类型 1：数字时间戳
   if (typeof val === 'number') return val
-  // 类型 2：MongoDB BSON Date 对象（typeof === 'object'）
   if (val instanceof Date) return val.getTime()
-  // 类型 3/4：字符串
   if (typeof val === 'string') {
     if (/[TZ]/.test(val)) {
       const t = Date.parse(val)
       if (!isNaN(t)) return t
     }
-    // v1 历史 "YYYY-MM-DD HH:mm"（UTC 字符串，补 +8h）
     const m = val.match(/^(\d{4})-(\d{1,2})-(\d{1,2})[T ](\d{1,2}):(\d{1,2})/)
     if (m) {
       const utcTs = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5])
@@ -33,15 +27,15 @@ function toTs(val) {
     const t = Date.parse(val)
     if (!isNaN(t)) return t
   }
-  // 其他（比如 ObjectId 里带时间）→ 0
   return 0
 }
 
 exports.main = async () => {
+  console.log('[ticket-list] DEPLOY_MARK: PR#41-patched fix/40-ticket-list-sort')
   try {
     const openid = cloud.getWXContext().OPENID
+    console.log('[ticket-list] openid prefix:', String(openid || '').substring(0, 6))
 
-    // 隔离策略：自己创建的 + 历史无 userId 数据
     const where = _.or([
       { userId: openid },
       { userId: _.exists(false) }
@@ -49,32 +43,34 @@ exports.main = async () => {
 
     const res = await db.collection(COLL)
       .where(where)
-      .limit(100)   // 先拉全量，内存排序（混合类型 MongoDB orderBy 失效）
+      .limit(100)
       .get()
 
-    // 内存统一 parse + 时间倒序
-    const tickets = (res.data || []).map(t => ({
-      ...t,
-      _ts: toTs(t.updatedAt || t.createdAt || 0)
-    }))
+    const rawTickets = res.data || []
+    console.log('[ticket-list] DB returned', rawTickets.length, 'tickets')
 
-    // 诊断日志：每条工单的时间类型 + parse 结果（用于定位排序 bug）
-    tickets.forEach(t => {
-      const raw = t.updatedAt ?? t.createdAt ?? '(none)'
-      const type = raw instanceof Date ? 'Date' : typeof raw
-      console.warn('[ticket-list] ts-diagnostic:',
+    // 统一 parse 时间戳 + 排序
+    const tickets = rawTickets.map(t => {
+      const rawTime = t.updatedAt || t.createdAt
+      const type = rawTime instanceof Date ? 'Date' : typeof rawTime
+      const ts = toTs(rawTime)
+      console.warn('[ticket-list] ts-diagnostic',
+        'id=' + t.id,
         'type=' + type,
-        'raw=' + (typeof raw === 'string' ? raw.substring(0, 24) : String(raw)),
-        '→ _ts=' + t._ts,
-        'id=' + t.id)
+        'raw=' + (typeof rawTime === 'string' ? rawTime.substring(0, 24) : String(rawTime).substring(0, 30)),
+        '→ ts=' + ts)
+      return { ...t, _ts: ts }
     })
 
     tickets.sort((a, b) => b._ts - a._ts)
     tickets.forEach(t => delete t._ts)
 
-    return { code: 0, data: tickets }
+    console.log('[ticket-list] sorted first 3 ids:',
+      tickets.slice(0, 3).map(t => t.id + '(ts=' + toTs(t.updatedAt || t.createdAt) + ')').join(', '))
+
+    return { code: 0, data: tickets, _sortVersion: 41 }
   } catch (e) {
-    console.error('[ticket-list] error:', e.errMsg || e.message || 'unknown')
-    return { code: 500, error: e.errMsg || e.message || 'unknown' }
+    console.error('[ticket-list] ⚠️ SORT_FALLBACK triggered:', e && (e.errMsg || e.message || String(e)))
+    return { code: 500, error: e.errMsg || e.message || 'unknown', _sortVersion: 41 }
   }
 }
