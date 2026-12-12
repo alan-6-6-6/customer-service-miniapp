@@ -19,6 +19,59 @@ const SEED_BANNER = {
   text: '客服在线时间 9:00 - 21:00，节假日照常值班'
 }
 
+// ==== 时间工具：三种输入 → 北京时间 YYYY-MM-DD HH:mm ====
+// 根因链路（完整复盘）：
+//   v1 云函数 Node.js UTC 时区 → nowString() getHours() 拼 UTC 字符串 → 慢 8 小时
+//   v2 新工单：云函数改返回 Date.now()（UTC 毫秒时间戳）
+//   历史数据兼容：MongoDB 里已存 "2026-12-12 07:53" UTC 格式化字符串（无 T/Z）
+//
+// 三种输入类型：
+//   1) 整数时间戳（v2 新数据）→ new Date(ts).getHours() = UTC+8 北京时间 ✅
+//   2) ISO Z 字符串 "2026-12-12T07:53:00.000Z" → new Date 解析 UTC → getHours() = UTC+8 ✅
+//   3) 旧格式化字符串 "2026-12-12 07:53"（v1 历史 UTC，无 T/Z）→ 正则拆 +8 小时 ✅
+const CN_TZ_OFFSET_MIN = 8 * 60
+function formatCnTime(input) {
+  if (input == null || input === '') return ''
+  const pad = n => String(n).padStart(2, '0')
+
+  // 类型 1：整数时间戳（v2 新数据）
+  if (typeof input === 'number') {
+    const d = new Date(input)
+    if (isNaN(d.getTime())) return String(input)
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
+  }
+  if (typeof input !== 'string') return String(input)
+
+  // 类型 2：ISO 字符串（含 T 或 Z）
+  if (/[TZ]/.test(input)) {
+    const d = new Date(input)
+    if (!isNaN(d.getTime())) {
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
+    }
+  }
+
+  // 类型 3：YYYY-MM-DD HH:mm（v1 历史 UTC 字符串）→ 手动补 +8h
+  const m = input.match(/^(\d{4})-(\d{1,2})-(\d{1,2})[T ](\d{1,2}):(\d{1,2})/)
+  if (m) {
+    const utcD = new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5])
+    const cnTs = utcD.getTime() + CN_TZ_OFFSET_MIN * 60 * 1000
+    const cnD = new Date(cnTs)
+    return `${cnD.getFullYear()}-${pad(cnD.getMonth() + 1)}-${pad(cnD.getDate())} ${pad(cnD.getHours())}:${pad(cnD.getMinutes())}`
+  }
+
+  return input
+}
+
+// 给单个 ticket 对象格式化时间字段
+function normalizeTicket(t) {
+  if (!t || typeof t !== 'object') return t
+  return {
+    ...t,
+    createdAt: formatCnTime(t.createdAt),
+    updatedAt: formatCnTime(t.updatedAt)
+  }
+}
+
 // ==== callFunction 封装 ====
 async function call(name, data) {
   // #ifdef MP-WEIXIN
@@ -40,6 +93,8 @@ async function call(name, data) {
     const err = new Error(result.error || `[云函数 ${name}] code=${result.code}`)
     err.code = result.code
     if (result.duplicateId) err.duplicateId = result.duplicateId
+    // 幂等拦截时 result.data 是 duplicate ticket（也要格式化时间）
+    if (result.data) err.duplicateTicket = normalizeTicket(result.data)
     throw err
   }
   return result.data
@@ -94,15 +149,19 @@ export function getBanner() {
 }
 
 export async function listTickets() {
-  return call('ticket-list')
+  const raw = await call('ticket-list')
+  // 兼容返回值：数组 or { list: [...] }
+  const list = Array.isArray(raw) ? raw : (raw.list || [])
+  return list.map(normalizeTicket)
 }
 
 export async function getTicket(id) {
-  return call('ticket-get', { id })
+  const raw = await call('ticket-get', { id })
+  return normalizeTicket(raw)
 }
 
 export async function createTicket(data) {
-  return call('ticket-create', {
+  const raw = await call('ticket-create', {
     title: data.title,
     category: data.category,
     priority: data.priority,
@@ -110,10 +169,12 @@ export async function createTicket(data) {
     contact: data.contact,
     images: data.images || []   // v2 新增：CloudBase fileID 数组
   })
+  return normalizeTicket(raw)
 }
 
 export async function cancelTicket(id) {
-  return call('ticket-cancel', { id })
+  const raw = await call('ticket-cancel', { id })
+  return normalizeTicket(raw)
 }
 
 export default {

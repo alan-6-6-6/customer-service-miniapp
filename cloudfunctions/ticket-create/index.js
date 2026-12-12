@@ -17,17 +17,18 @@ function truncate(str, n) {
   return str.length > n ? str.slice(0, n) + '...' : str
 }
 
-function nowString() {
-  const d = new Date()
-  const pad = n => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
-}
-
 function nextTicketId() {
   const d = new Date()
   const pad = n => String(n).padStart(2, '0')
   const rand = Math.floor(Math.random() * 900 + 100)
   return `T${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}${rand}`
+}
+
+// 返回 UTC 毫秒时间戳（整数），让前端统一格式化
+// 根因：云函数运行在 UTC 时区，直接 getHours() 会生成 UTC 时间字符串
+// 修复：存原始时间戳，前端 new Date(ts) 会自动按用户本地时区显示
+function nowTs() {
+  return Date.now()
 }
 
 exports.main = async (event) => {
@@ -69,7 +70,7 @@ exports.main = async (event) => {
     console.warn('[ticket-create] 幂等检查跳过:', e.errMsg || e.message)
   }
 
-  const now = nowString()
+  const now = nowTs()
   const ticket = {
     id: nextTicketId(),
     title,
