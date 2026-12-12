@@ -6,31 +6,34 @@ const _ = db.command
 const COLL = 'cs_tickets'
 
 // 把各种 updatedAt 格式统一 parse 成时间戳（毫秒）
-// 兼容三种输入（PR #39 后新工单、PR #39 前历史工单）：
-//   1) 数字时间戳（Date.now()，PR #39 新工单）
-//   2) ISO Z 字符串 "2026-12-12T07:53:00.000Z"
-//   3) v1 历史 UTC 格式化字符串 "2026-12-12 07:53"（无 T/Z，需补 +8h）
+// 兼容 4 种输入：
+//   1) 数字时间戳（Date.now()，PR #39 后新工单）
+//   2) Date 对象（MongoDB BSON Date，CloudBase SDK 返回的 Date 实例）
+//   3) ISO Z 字符串 "2026-12-12T07:53:00.000Z"
+//   4) v1 历史 UTC 格式化字符串 "2026-12-12 07:53"（无 T/Z，需补 +8h）
 const CN_OFFSET_MS = 8 * 60 * 60 * 1000
 function toTs(val) {
   if (val == null) return 0
+  // 类型 1：数字时间戳
   if (typeof val === 'number') return val
+  // 类型 2：MongoDB BSON Date 对象（typeof === 'object'）
+  if (val instanceof Date) return val.getTime()
+  // 类型 3/4：字符串
   if (typeof val === 'string') {
-    // ISO 格式：让 Node.js 原生解析
     if (/[TZ]/.test(val)) {
       const t = Date.parse(val)
       if (!isNaN(t)) return t
     }
-    // v1 历史 "YYYY-MM-DD HH:mm"（UTC 字符串，要补 +8h 才能和时间戳在同一基准比较）
+    // v1 历史 "YYYY-MM-DD HH:mm"（UTC 字符串，补 +8h）
     const m = val.match(/^(\d{4})-(\d{1,2})-(\d{1,2})[T ](\d{1,2}):(\d{1,2})/)
     if (m) {
-      // 先当 UTC 解析，再加 8h → 北京时间时间戳
       const utcTs = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5])
       return utcTs + CN_OFFSET_MS
     }
-    // 兜底：让 Date 尝试
     const t = Date.parse(val)
     if (!isNaN(t)) return t
   }
+  // 其他（比如 ObjectId 里带时间）→ 0
   return 0
 }
 
@@ -54,6 +57,18 @@ exports.main = async () => {
       ...t,
       _ts: toTs(t.updatedAt || t.createdAt || 0)
     }))
+
+    // 诊断日志：每条工单的时间类型 + parse 结果（用于定位排序 bug）
+    tickets.forEach(t => {
+      const raw = t.updatedAt ?? t.createdAt ?? '(none)'
+      const type = raw instanceof Date ? 'Date' : typeof raw
+      console.warn('[ticket-list] ts-diagnostic:',
+        'type=' + type,
+        'raw=' + (typeof raw === 'string' ? raw.substring(0, 24) : String(raw)),
+        '→ _ts=' + t._ts,
+        'id=' + t.id)
+    })
+
     tickets.sort((a, b) => b._ts - a._ts)
     tickets.forEach(t => delete t._ts)
 
