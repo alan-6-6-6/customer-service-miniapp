@@ -1,4 +1,3 @@
-// DEPLOY_MARK: fix/40-ticket-list-sort PR#41-patched
 const cloud = require('wx-server-sdk')
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV })
 
@@ -34,46 +33,32 @@ function toTs(val) {
 }
 
 exports.main = async () => {
-  console.log('[ticket-list] DEPLOY_MARK: PR#41-patched fix/40-ticket-list-sort')
   try {
     const openid = cloud.getWXContext().OPENID
-    console.log('[ticket-list] openid prefix:', String(openid || '').substring(0, 6))
 
+    // 隔离策略：自己创建的 + 历史无 userId 数据
     const where = _.or([
       { userId: openid },
       { userId: _.exists(false) }
     ])
 
+    // 不使用 MongoDB orderBy —— Number/String 混合类型排序失效，
+    // 先拉全量，内存统一 parse 成 UTC 毫秒时间戳再排序
     const res = await db.collection(COLL)
       .where(where)
       .limit(100)
       .get()
 
-    const rawTickets = res.data || []
-    console.log('[ticket-list] DB returned', rawTickets.length, 'tickets')
-
-    // 统一 parse 时间戳 + 排序
-    const tickets = rawTickets.map(t => {
-      const rawTime = t.updatedAt || t.createdAt
-      const type = rawTime instanceof Date ? 'Date' : typeof rawTime
-      const ts = toTs(rawTime)
-      console.warn('[ticket-list] ts-diagnostic',
-        'id=' + t.id,
-        'type=' + type,
-        'raw=' + (typeof rawTime === 'string' ? rawTime.substring(0, 24) : String(rawTime).substring(0, 30)),
-        '→ ts=' + ts)
-      return { ...t, _ts: ts }
-    })
-
+    const tickets = (res.data || []).map(t => ({
+      ...t,
+      _ts: toTs(t.updatedAt || t.createdAt || 0)
+    }))
     tickets.sort((a, b) => b._ts - a._ts)
     tickets.forEach(t => delete t._ts)
 
-    console.log('[ticket-list] sorted first 3 ids:',
-      tickets.slice(0, 3).map(t => t.id + '(ts=' + toTs(t.updatedAt || t.createdAt) + ')').join(', '))
-
-    return { code: 0, data: tickets, _sortVersion: 41 }
+    return { code: 0, data: tickets }
   } catch (e) {
-    console.error('[ticket-list] ⚠️ SORT_FALLBACK triggered:', e && (e.errMsg || e.message || String(e)))
-    return { code: 500, error: e.errMsg || e.message || 'unknown', _sortVersion: 41 }
+    console.error('[ticket-list] error:', e && (e.errMsg || e.message || String(e)))
+    return { code: 500, error: e.errMsg || e.message || 'unknown' }
   }
 }
